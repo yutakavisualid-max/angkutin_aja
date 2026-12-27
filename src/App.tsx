@@ -6,11 +6,6 @@ type LaborType = "sendiri" | "bantuan_sopir" | "buruh_1" | "buruh_2";
 interface AngkutinAjaCalculatorProps {
   /** Nomor WhatsApp tujuan tanpa +, contoh: "6282341219655" */
   whatsappNumber?: string;
-  /**
-- Opsional: fungsi upload ke Supabase Storage.
-- Menerima file hasil kompresi, mengembalikan URL publik foto.
-   */
-  onUploadPhoto?: (compressedFile: File) => Promise<string>;
 }
 
 const DELIVERY_OPTIONS: {
@@ -64,59 +59,8 @@ function formatRupiah(value: number): string {
   }).format(value);
 }
 
-/** Kompres gambar di sisi browser sebelum di-upload */
-async function compressImage(
-  file: File,
-  maxWidth = 1024,
-  quality = 0.75
-): Promise<File> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.readAsDataURL(file);
-    reader.onerror = () => reject(new Error("Gagal membaca file gambar."));
-    reader.onload = (e) => {
-      const img = new Image();
-      img.src = e.target?.result as string;
-      img.onerror = () => reject(new Error("File bukan gambar yang valid."));
-      img.onload = () => {
-        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return reject(new Error("Canvas tidak didukung."));
-
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-        canvas.toBlob(
-          (blob) => {
-            if (!blob) return reject(new Error("Gagal mengompres gambar."));
-            const compressed = new File(
-              [blob],
-              file.name.replace(/\.\w+$/, ".jpg"),
-              { type: "image/jpeg" }
-            );
-            resolve(compressed);
-          },
-          "image/jpeg",
-          quality
-        );
-      };
-    };
-  });
-}
-
-export function buildAngkutinAjaPhotoName(originalName = "foto.jpg"): string {
-  const safeBase = originalName.replace(/\.\w+$/, "").replace(/[^a-zA-Z0-9_-]/g, "");
-  return `angkutiniaja-${safeBase || "muatan"}-${Date.now()}-${Math.random()
-    .toString(36)
-    .slice(2, 8)}.jpg`;
-}
-
 function AngkutinAjaCalculator({
   whatsappNumber = "6282341219655",
-  onUploadPhoto,
 }: AngkutinAjaCalculatorProps) {
   const [name, setName] = useState("");
   const [schedule, setSchedule] = useState("");
@@ -127,11 +71,6 @@ function AngkutinAjaCalculator({
   const [laborType, setLaborType] = useState<LaborType>("sendiri");
   const [notes, setNotes] = useState("");
 
-  // State foto & kompresi
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
-  const [photoInfo, setPhotoInfo] = useState<string>("");
-  const [compressedFile, setCompressedFile] = useState<File | null>(null);
-  const [isProcessingPhoto, setIsProcessingPhoto] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const selectedDelivery = useMemo(
@@ -148,48 +87,21 @@ function AngkutinAjaCalculator({
   const routeEstimate = selectedDelivery.baseRate + zoneFee;
   const totalEstimate = routeEstimate + selectedLabor.fee;
   const mapsDirUrl = useMemo(() => {
-  if (!origin.trim() || !destination.trim()) return "";
-  const params = new URLSearchParams({
-    api: "1",
-    origin: `${origin.trim()}, Yogyakarta`,
-    destination: `${destination.trim()}, Yogyakarta`,
-    travelmode: "driving",
-  });
-  return `https://www.google.com/maps/dir/?${params.toString()}`;
-}, [origin, destination]);
-  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setIsProcessingPhoto(true);
-    try {
-      const originalKB = Math.round(file.size / 1024);
-      const compressed = await compressImage(file, 1024, 0.75);
-      const compressedKB = Math.round(compressed.size / 1024);
-
-      setCompressedFile(compressed);
-      setPhotoPreview(URL.createObjectURL(compressed));
-      setPhotoInfo(`Terkompres: ${originalKB} KB → ${compressedKB} KB`);
-    } catch (err) {
-      console.error(err);
-      setPhotoInfo("Gagal memproses foto, silakan coba file lain.");
-    } finally {
-      setIsProcessingPhoto(false);
-    }
-  };
+    if (!origin.trim() || !destination.trim()) return "";
+    const params = new URLSearchParams({
+      api: "1",
+      origin: `${origin.trim()}, Yogyakarta`,
+      destination: `${destination.trim()}, Yogyakarta`,
+      travelmode: "driving",
+    });
+    return `https://www.google.com/maps/dir/?${params.toString()}`;
+  }, [origin, destination]);
 
   const handleSendWhatsApp = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
 
     try {
-      let uploadedPhotoUrl = "Belum dilampirkan";
-      if (compressedFile && onUploadPhoto) {
-        uploadedPhotoUrl = await onUploadPhoto(compressedFile);
-      } else if (compressedFile) {
-        uploadedPhotoUrl = "(Foto terlampir — siap dikirim manual di chat)";
-      }
-
       const message = [
         "Halo *Angkutin Aja*, saya mau cek jadwal & estimasi sewa Pick Up:",
         "",
@@ -200,7 +112,6 @@ function AngkutinAjaCalculator({
         `• Rute: ${origin || "-"} → ${destination || "-"}`,
         ...(mapsDirUrl ? [`• Link Maps: ${mapsDirUrl}`] : []),
         `• Tenaga Angkut: ${selectedLabor.label}`,
-        `• Link Foto Barang: ${uploadedPhotoUrl}`,
         `• Catatan Akses: ${notes || "-"}`,
         "",
         `*Estimasi Awal Web (1 Rit): ${formatRupiah(totalEstimate)}*`,
@@ -226,7 +137,7 @@ function AngkutinAjaCalculator({
           Kalkulator Estimasi 1 Rit
         </h1>
         <p className="mt-1 text-sm text-slate-600">
-          Isi data singkat &amp; lampirkan foto barang agar estimasi lebih akurat.
+          Isi data singkat agar estimasi lebih akurat.
         </p>
       </div>
 
@@ -283,15 +194,15 @@ function AngkutinAjaCalculator({
             </select>
           </div>
           {mapsDirUrl && (
-  <a
-    href={mapsDirUrl}
-    target="_blank"
-    rel="noopener noreferrer"
-    className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:underline"
-  >
-    Cek rute &amp; jarak aktual di Google Maps →
-  </a>
-)}
+            <a
+              href={mapsDirUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:underline"
+            >
+              Cek rute &amp; jarak aktual di Google Maps →
+            </a>
+          )}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-sm font-medium text-slate-700">
@@ -340,38 +251,7 @@ function AngkutinAjaCalculator({
           </select>
         </div>
 
-        {/* 4. Upload Foto Barang (Kompres Otomatis) */}
-        <div>
-          <label className="mb-1 block text-sm font-semibold text-slate-800">
-            Foto Barang (Opsional)
-          </label>
-          <p className="mb-2 text-xs text-slate-500">
-            Otomatis dikompres di HP agar ringan &amp; cepat dicek apakah muat 1 rit.
-          </p>
-          <input
-            type="file"
-            accept="image/*"
-            onChange={handlePhotoChange}
-            className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-900 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-slate-700"
-          />
-          {isProcessingPhoto && (
-            <p className="mt-2 text-xs text-slate-500">Mengompres foto...</p>
-          )}
-          {photoInfo && !isProcessingPhoto && (
-            <p className="mt-2 text-xs font-medium text-emerald-700">
-              {photoInfo}
-            </p>
-          )}
-          {photoPreview && (
-            <img
-              src={photoPreview}
-              alt="Preview barang"
-              className="mt-2 max-h-40 rounded-xl border border-slate-200 object-cover"
-            />
-          )}
-        </div>
-
-        {/* 5. Identitas & Jadwal */}
+        {/* 4. Identitas & Jadwal */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label className="mb-1 block text-sm font-medium text-slate-700">
@@ -414,7 +294,7 @@ function AngkutinAjaCalculator({
           />
         </div>
 
-        {/* 6. Ringkasan Estimasi 1 Rit */}
+        {/* 5. Ringkasan Estimasi 1 Rit */}
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
           <div className="flex justify-between text-sm text-slate-600">
             <span>Estimasi Ongkos Jalan (1 Rit)</span>
@@ -442,7 +322,7 @@ function AngkutinAjaCalculator({
 
         <button
           type="submit"
-          disabled={isSubmitting || isProcessingPhoto}
+          disabled={isSubmitting}
           className="w-full rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:opacity-60"
         >
           {isSubmitting ? "Menyiapkan pesan..." : "Kirim & Cek Jadwal via WhatsApp"}
