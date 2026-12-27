@@ -147,7 +147,16 @@ function AngkutinAjaCalculator({
   const zoneFee = ZONE_SURCHARGE[zone] ?? 0;
   const routeEstimate = selectedDelivery.baseRate + zoneFee;
   const totalEstimate = routeEstimate + selectedLabor.fee;
-
+  const mapsDirUrl = useMemo(() => {
+  if (!origin.trim() || !destination.trim()) return "";
+  const params = new URLSearchParams({
+    api: "1",
+    origin: `${origin.trim()}, Yogyakarta`,
+    destination: `${destination.trim()}, Yogyakarta`,
+    travelmode: "driving",
+  });
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}, [origin, destination]);
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -189,6 +198,7 @@ function AngkutinAjaCalculator({
         `• Jenis Pengantaran: ${selectedDelivery.label}`,
         `• Zona Rute: ${zone}`,
         `• Rute: ${origin || "-"} → ${destination || "-"}`,
+        ...(mapsDirUrl ? [`• Link Maps: ${mapsDirUrl}`] : []),
         `• Tenaga Angkut: ${selectedLabor.label}`,
         `• Link Foto Barang: ${uploadedPhotoUrl}`,
         `• Catatan Akses: ${notes || "-"}`,
@@ -272,6 +282,16 @@ function AngkutinAjaCalculator({
               ))}
             </select>
           </div>
+          {mapsDirUrl && (
+  <a
+    href={mapsDirUrl}
+    target="_blank"
+    rel="noopener noreferrer"
+    className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-700 hover:underline"
+  >
+    Cek rute &amp; jarak aktual di Google Maps →
+  </a>
+)}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-sm font-medium text-slate-700">
