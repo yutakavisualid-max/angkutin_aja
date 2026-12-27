@@ -4,7 +4,7 @@ type DeliveryType = "pindah_kos" | "material" | "barang_toko";
 type LaborType = "sendiri" | "bantuan_sopir" | "buruh_1" | "buruh_2";
 
 interface AngkutinAjaCalculatorProps {
-  /** Nomor WhatsApp tujuan tanpa +, contoh: "6281234567890" */
+  /** Nomor WhatsApp tujuan tanpa +, contoh: "6282341219655" */
   whatsappNumber?: string;
   /**
    * Opsional: fungsi upload ke Supabase Storage.
