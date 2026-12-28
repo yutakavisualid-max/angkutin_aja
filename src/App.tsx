@@ -26,21 +26,21 @@ const DELIVERY_OPTIONS: {
     id: "pindah_kos",
     label: "Pindah Kos / Rumah",
     desc: "Perabotan, kasur, lemari, kardus",
-    baseRate: 100000,
+    baseRate: 125000,
     accent: "from-amber-500 to-orange-500",
   },
   {
     id: "material",
     label: "Angkut Material",
     desc: "Pasir, bata, semen, besi, kayu",
-    baseRate: 120000,
+    baseRate: 150000,
     accent: "from-orange-500 to-red-500",
   },
   {
     id: "barang_toko",
     label: "Barang Toko / Besar",
     desc: "Kulkas, motor, mesin, stok usaha",
-    baseRate: 90000,
+    baseRate: 150000,
     accent: "from-teal-500 to-emerald-600",
   },
 ];
@@ -61,26 +61,15 @@ const LABOR_OPTIONS: {
     id: "bantuan_sopir",
     label: "Sopir + 1 Helper",
     detail: "Bantuan angkut ringan",
-    fee: 40000,
+    fee: 50000,
   },
-  {
-    id: "buruh_1",
-    label: "Plus 1 Kru Angkut",
-    detail: "1 tenaga bongkar-muat",
-    fee: 75000,
-  },
-  {
-    id: "buruh_2",
-    label: "Plus 2 Kru Angkut",
-    detail: "2 tenaga bongkar-muat",
-    fee: 150000,
-  },
+   
 ];
 
 const ZONE_SURCHARGE: Record<string, number> = {
   "Dalam Kota / Sleman Dekat": 0,
-  "Lintas Kota - Sleman / Bantul": 30000,
-  "Pinggiran / Gunungkidul / Kulon Progo": 75000,
+  "Lintas Kota - Sleman / Bantul": 100000,
+  "Pinggiran / Gunungkidul / Kulon Progo": 175000,
 };
 
 const ZONE_META: Record<string, { label: string; detail: string }> = {
