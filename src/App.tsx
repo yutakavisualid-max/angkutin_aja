@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
 
 type DeliveryType = "pindah_kos" | "material" | "barang_toko";
 type LaborType = "sendiri" | "bantuan_sopir" | "buruh_1" | "buruh_2";
@@ -6,6 +6,13 @@ type LaborType = "sendiri" | "bantuan_sopir" | "buruh_1" | "buruh_2";
 interface AngkutinAjaCalculatorProps {
   /** Nomor WhatsApp tujuan tanpa +, contoh: "6282341219655" */
   whatsappNumber?: string;
+}
+
+interface DropdownOption {
+  value: string;
+  label: string;
+  meta?: string;
+  badge?: string;
 }
 
 const DELIVERY_OPTIONS: {
@@ -41,12 +48,33 @@ const DELIVERY_OPTIONS: {
 const LABOR_OPTIONS: {
   id: LaborType;
   label: string;
+  detail: string;
   fee: number;
 }[] = [
-  { id: "sendiri", label: "Tenaga Sendiri (Sopir bantu tata di bak)", fee: 0 },
-  { id: "bantuan_sopir", label: "Bantuan Sopir Angkut (1 orang)", fee: 40000 },
-  { id: "buruh_1", label: "Plus 1 Buruh Angkut", fee: 75000 },
-  { id: "buruh_2", label: "Plus 2 Buruh Angkut", fee: 150000 },
+  {
+    id: "sendiri",
+    label: "Sopir Saja",
+    detail: "Bantu tata di bak",
+    fee: 0,
+  },
+  {
+    id: "bantuan_sopir",
+    label: "Sopir + 1 Helper",
+    detail: "Bantuan angkut ringan",
+    fee: 40000,
+  },
+  {
+    id: "buruh_1",
+    label: "Plus 1 Kru Angkut",
+    detail: "1 tenaga bongkar-muat",
+    fee: 75000,
+  },
+  {
+    id: "buruh_2",
+    label: "Plus 2 Kru Angkut",
+    detail: "2 tenaga bongkar-muat",
+    fee: 150000,
+  },
 ];
 
 const ZONE_SURCHARGE: Record<string, number> = {
@@ -55,12 +83,161 @@ const ZONE_SURCHARGE: Record<string, number> = {
   "Pinggiran / Gunungkidul / Kulon Progo": 75000,
 };
 
+const ZONE_META: Record<string, { label: string; detail: string }> = {
+  "Dalam Kota / Sleman Dekat": {
+    label: "Zona 1 • Dalam Kota & Sleman",
+    detail: "Jangkauan terdekat",
+  },
+  "Lintas Kota - Sleman / Bantul": {
+    label: "Zona 2 • Lintas Kota / Bantul",
+    detail: "Antar wilayah DIY",
+  },
+  "Pinggiran / Gunungkidul / Kulon Progo": {
+    label: "Zona 3 • Pinggiran DIY",
+    detail: "Gunungkidul & Kulon Progo",
+  },
+};
+
 function formatRupiah(value: number): string {
   return new Intl.NumberFormat("id-ID", {
     style: "currency",
     currency: "IDR",
     maximumFractionDigits: 0,
   }).format(value);
+}
+
+function ProDropdown({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: DropdownOption[];
+  onChange: (nextValue: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const selected = options.find((opt) => opt.value === value) ?? options[0];
+
+  useEffect(() => {
+    const handleOutside = (event: MouseEvent | TouchEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(event.target as Node)
+      ) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("touchstart", handleOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("touchstart", handleOutside);
+    };
+  }, []);
+
+  return (
+    <div ref={containerRef} className="relative">
+      <label className="mb-1.5 block text-sm font-bold text-slate-900">
+        {label}
+      </label>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((prev) => !prev)}
+        className={`flex w-full items-center justify-between gap-3 rounded-xl border bg-white px-3.5 py-2.5 text-left transition ${
+          open
+            ? "border-orange-500 ring-2 ring-orange-500/20"
+            : "border-slate-200 hover:border-amber-400"
+        }`}
+      >
+        <div className="min-w-0">
+          <div className="truncate text-sm font-semibold text-slate-900">
+            {selected.label}
+          </div>
+          {selected.meta && (
+            <div className="truncate text-xs text-slate-500">
+              {selected.meta}
+            </div>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {selected.badge && (
+            <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">
+              {selected.badge}
+            </span>
+          )}
+          <span
+            className={`text-xs font-bold text-slate-500 transition-transform ${
+              open ? "rotate-180 text-orange-600" : ""
+            }`}
+          >
+            ▼
+          </span>
+        </div>
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          className="absolute z-30 mt-1.5 max-h-64 w-full overflow-y-auto rounded-2xl border border-amber-200 bg-white p-1.5 shadow-xl shadow-slate-900/15"
+        >
+          {options.map((opt) => {
+            const active = opt.value === value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="option"
+                aria-selected={active}
+                onClick={() => {
+                  onChange(opt.value);
+                  setOpen(false);
+                }}
+                className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition ${
+                  active
+                    ? "bg-gradient-to-r from-amber-500/15 to-orange-500/15 text-slate-950"
+                    : "text-slate-800 hover:bg-amber-50"
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-sm font-semibold">
+                      {opt.label}
+                    </span>
+                    {active && (
+                      <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-orange-500 text-[10px] font-bold text-white">
+                        ✓
+                      </span>
+                    )}
+                  </div>
+                  {opt.meta && (
+                    <div className="truncate text-xs text-slate-500">
+                      {opt.meta}
+                    </div>
+                  )}
+                </div>
+                {opt.badge && (
+                  <span
+                    className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-bold ${
+                      active
+                        ? "bg-slate-900 text-amber-300"
+                        : "bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    {opt.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function AngkutinAjaCalculator({
@@ -90,6 +267,32 @@ function AngkutinAjaCalculator({
   const routeEstimate = selectedDelivery.baseRate + zoneFee;
   const totalEstimate = routeEstimate + selectedLabor.fee;
 
+  const zoneOptions: DropdownOption[] = useMemo(
+    () =>
+      Object.keys(ZONE_SURCHARGE).map((z) => {
+        const fee = ZONE_SURCHARGE[z] ?? 0;
+        const meta = ZONE_META[z];
+        return {
+          value: z,
+          label: meta?.label ?? z,
+          meta: meta?.detail,
+          badge: fee === 0 ? "Termasuk" : `+${formatRupiah(fee)}`,
+        };
+      }),
+    []
+  );
+
+  const laborOptions: DropdownOption[] = useMemo(
+    () =>
+      LABOR_OPTIONS.map((opt) => ({
+        value: opt.id,
+        label: opt.label,
+        meta: opt.detail,
+        badge: opt.fee === 0 ? "Rp 0" : `+${formatRupiah(opt.fee)}`,
+      })),
+    []
+  );
+
   const mapsDirUrl = useMemo(() => {
     if (!origin.trim() || !destination.trim()) return "";
     const params = new URLSearchParams({
@@ -106,6 +309,7 @@ function AngkutinAjaCalculator({
     setIsSubmitting(true);
 
     try {
+      const laborLabelText = `${selectedLabor.label} (${selectedLabor.detail})`;
       const message = [
         "Halo *Angkutin Aja*, saya mau cek jadwal & estimasi sewa Pick Up:",
         "",
@@ -115,7 +319,7 @@ function AngkutinAjaCalculator({
         `• Zona Rute: ${zone}`,
         `• Rute: ${origin || "-"} → ${destination || "-"}`,
         ...(mapsDirUrl ? [`• Link Maps: ${mapsDirUrl}`] : []),
-        `• Tenaga Angkut: ${selectedLabor.label}`,
+        `• Tenaga Angkut: ${laborLabelText}`,
         `• Catatan Akses: ${notes || "-"}`,
         "",
         `*Estimasi Awal Web (1 Rit): ${formatRupiah(totalEstimate)}*`,
@@ -190,22 +394,12 @@ function AngkutinAjaCalculator({
 
         {/* 2. Rute & Zona */}
         <div className="space-y-3 rounded-2xl border border-sky-100 bg-sky-50/50 p-4">
-          <div>
-            <label className="mb-1 block text-sm font-bold text-slate-900">
-              Estimasi Area / Zona
-            </label>
-            <select
-              value={zone}
-              onChange={(e) => setZone(e.target.value)}
-              className="w-full rounded-xl border border-sky-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-            >
-              {Object.keys(ZONE_SURCHARGE).map((z) => (
-                <option key={z} value={z}>
-                  {z}
-                </option>
-              ))}
-            </select>
-          </div>
+          <ProDropdown
+            label="Estimasi Area / Zona"
+            value={zone}
+            options={zoneOptions}
+            onChange={setZone}
+          />
 
           {mapsDirUrl && (
             <a
@@ -248,22 +442,14 @@ function AngkutinAjaCalculator({
           </div>
         </div>
 
-        {/* 3. Tenaga Angkut */}
-        <div>
-          <label className="mb-1 block text-sm font-bold text-slate-900">
-            Pilihan Tenaga Angkut
-          </label>
-          <select
+        {/* 3. Tenaga Angkut (Dropdown Pro) */}
+        <div className="rounded-2xl border border-amber-200/80 bg-amber-50/50 p-4">
+          <ProDropdown
+            label="Pilihan Tenaga Angkut"
             value={laborType}
-            onChange={(e) => setLaborType(e.target.value as LaborType)}
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-800 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/20"
-          >
-            {LABOR_OPTIONS.map((opt) => (
-              <option key={opt.id} value={opt.id}>
-                {opt.label} ({opt.fee === 0 ? "Rp 0" : `+${formatRupiah(opt.fee)}`})
-              </option>
-            ))}
-          </select>
+            options={laborOptions}
+            onChange={(nextValue) => setLaborType(nextValue as LaborType)}
+          />
         </div>
 
         {/* 4. Identitas & Jadwal */}
