@@ -26,7 +26,7 @@ const DELIVERY_OPTIONS: {
     id: "pindah_kos",
     label: "Pindah Kos / Rumah",
     desc: "Perabotan, kasur, lemari, kardus",
-    baseRate: 125000,
+    baseRate: 150000,
     accent: "from-amber-500 to-orange-500",
   },
   {
